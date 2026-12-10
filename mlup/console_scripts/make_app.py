@@ -44,7 +44,7 @@ from_model_app_load_template = """up = mlup.UP(
 )
 """
 
-pickle_load_template = """with open('{path_to_bin_file}', 'rb') as f:
+pickle_load_template = """with open({path_to_bin_file!r}, 'rb') as f:
     up = pickle.load(f)
 """
 
@@ -94,7 +94,7 @@ def get_app_code_from_conf(path_to_app: str, config_path: str, config_type: str,
         return app_template.format(
             file_name=Path(path_to_app).stem,
             import_additional_library='import mlup',
-            code_by_load_src=f"up = mlup.UP.load_from_json('{config_path}', load_model=False)",
+            code_by_load_src=f"up = mlup.UP.load_from_json({str(config_path)!r}, load_model=False)",
             conf_kwargs=_conf_kwargs_to_str('up.conf.', kv_sep=' = ', end_sep='', **config_kwargs),
             code_by_load_app='\nup.ml.load()',
         )
@@ -102,7 +102,7 @@ def get_app_code_from_conf(path_to_app: str, config_path: str, config_type: str,
         return app_template.format(
             file_name=Path(path_to_app).stem,
             import_additional_library='import mlup',
-            code_by_load_src=f"up = mlup.UP.load_from_yaml('{config_path}', load_model=False)",
+            code_by_load_src=f"up = mlup.UP.load_from_yaml({str(config_path)!r}, load_model=False)",
             conf_kwargs=_conf_kwargs_to_str('up.conf.', kv_sep=' = ', end_sep='', **config_kwargs),
             code_by_load_app='\nup.ml.load()',
         )
@@ -114,7 +114,7 @@ def get_app_code_from_up_bin(path_to_app: str, binary_path: str, binary_type: st
         return app_template.format(
             file_name=Path(path_to_app).stem,
             import_additional_library='import pickle',
-            code_by_load_src=pickle_load_template.format(path_to_bin_file=binary_path),
+            code_by_load_src=pickle_load_template.format(path_to_bin_file=str(binary_path)),
             conf_kwargs=_conf_kwargs_to_str('up.conf.', kv_sep=' = ', end_sep='', **config_kwargs),
             code_by_load_app='\nif not up.ml.loaded:\n    up.ml.load()',
         )
@@ -122,7 +122,7 @@ def get_app_code_from_up_bin(path_to_app: str, binary_path: str, binary_type: st
         return app_template.format(
             file_name=Path(path_to_app).stem,
             import_additional_library='import joblib',
-            code_by_load_src=f"up = joblib.load('{binary_path}')\n",
+            code_by_load_src=f"up = joblib.load({str(binary_path)!r})\n",
             conf_kwargs=_conf_kwargs_to_str('up.conf.', kv_sep=' = ', end_sep='', **config_kwargs),
             code_by_load_app='\nif not up.ml.loaded:\n    up.ml.load()',
         )
@@ -138,8 +138,8 @@ def get_app_code_from_model_bin(path_to_app: str, model_path: str, **model_confi
         code_by_load_src=from_model_app_load_template.format(
             conf_kwargs=f"\n{cp}storage_type=constants.StorageType.disk,"
                         f"\n{cp}storage_kwargs=" + "{"
-                        f"\n{cp}    'path_to_files': '{model_path}',"
-                        f"\n{cp}    'files_mask': '{Path(model_path).name}',"
+                        f"\n{cp}    'path_to_files': {str(model_path)!r},"
+                        f"\n{cp}    'files_mask': {Path(model_path).name!r},"
                         f"\n{cp}" + '},'
                         f"{kwargs_str}"
         ),

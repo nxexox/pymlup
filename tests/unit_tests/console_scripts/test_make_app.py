@@ -1,4 +1,5 @@
 import logging
+import ast
 import os
 from pathlib import Path
 
@@ -105,7 +106,7 @@ up = mlup.UP(
         # Set your config, for work model and get model.
         storage_type=constants.StorageType.disk,
         storage_kwargs={{
-            'path_to_files': '{model_path}',
+            'path_to_files': {model_path!r},
             'files_mask': '{model_name}',
         }},{custom_conf}
     )
@@ -141,6 +142,19 @@ CONF_KWARGS_DICT = {
     'columns': [{"name": "col", "type": "list"}],
     'uvicorn_kwargs': {'workers': 4, 'timeout_graceful_shutdown': 10},
 }
+
+
+@pytest.mark.parametrize('generate', [
+    lambda path: get_app_code_from_conf('app.py', path, 'json'),
+    lambda path: get_app_code_from_conf('app.py', path, 'yaml'),
+    lambda path: get_app_code_from_up_bin('app.py', path, 'pickle'),
+    lambda path: get_app_code_from_up_bin('app.py', path, 'joblib'),
+    lambda path: get_app_code_from_model_bin('app.py', path),
+])
+def test_generated_app_preserves_source_paths(generate):
+    path = "C:\\new\\O'Brien\\model.bin"
+    tree = ast.parse(generate(path))
+    assert any(isinstance(node, ast.Constant) and node.value == path for node in ast.walk(tree))
 
 
 @pytest.mark.parametrize('path', PATCHES_TO_FILE)
@@ -285,7 +299,7 @@ def test_get_app_code_from_model_bin_success(path, with_custom_conf, pickle_prin
         generated_code = get_app_code_from_model_bin(path, pickle_print_model, **CONF_KWARGS_DICT)
         expected_code = GET_APP_CODE_FROM_MODEL_BIN_TEMPLATE.format(
             path=Path(path).stem,
-            model_path=pickle_print_model,
+            model_path=str(pickle_print_model),
             model_name=Path(pickle_print_model).name,
             custom_conf=kwargs_str,
         )
@@ -293,7 +307,7 @@ def test_get_app_code_from_model_bin_success(path, with_custom_conf, pickle_prin
         generated_code = get_app_code_from_model_bin(path, pickle_print_model)
         expected_code = GET_APP_CODE_FROM_MODEL_BIN_TEMPLATE.format(
             path=Path(path).stem,
-            model_path=pickle_print_model,
+            model_path=str(pickle_print_model),
             model_name=Path(pickle_print_model).name,
             custom_conf=''
         )
