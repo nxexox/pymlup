@@ -510,6 +510,37 @@ class TestBatchingSingleProcessArchitecture:
         additional_value=123,
     )
 
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize('bad_result', [[], [1, 2, 3]])
+    async def test_bad_batch_size_fails_requests_and_allows_next_batch(self, print_model, monkeypatch, bad_result):
+        ml = MLupModel(ml_model=print_model)
+        ml.load()
+        archi = BatchingSingleProcessArchitecture(fast_api=FastAPI(), ml=ml, **self._default_params)
+        archi.load()
+
+        async def predict(**kwargs):
+            return bad_result
+
+        monkeypatch.setattr(ml, 'predict', predict)
+        archi.batch_queue.extend([1, 2])
+        archi.batch_predict_ids.extend([('first', 1), ('second', 1)])
+        await archi._predict()
+        for request_id in ('first', 'second'):
+            assert request_id in archi.results_storage
+            with pytest.raises(PredictError, match='2 predictions'):
+                await archi.get_predict_result(request_id)
+
+        async def predict_next(**kwargs):
+            return [4]
+
+        monkeypatch.setattr(ml, 'predict', predict_next)
+        assert not archi.batch_queue
+        assert not archi.batch_predict_ids
+        archi.batch_queue.append(3)
+        archi.batch_predict_ids.append(('next', 1))
+        await archi._predict()
+        assert await archi.get_predict_result('next') == [4]
+
     def test_create(self, print_model):
         fast_api = FastAPI()
         ml = MLupModel(ml_model=print_model)

@@ -86,28 +86,23 @@ class BatchingSingleProcessArchitecture(BaseWebAppArchitecture):
             await asyncio.sleep(sleep_time)
 
     def _save_predicted_data_from_batch(self, predicted_data: List, error: Optional[Exception]):
-        current_predict_id_index = 0
-        count_saved = 0
-        local_result = []
-        for i, item in enumerate(predicted_data):
-            local_result.append(item)
-            predict_id, predict_id_current_max = self.batch_predict_ids[current_predict_id_index]
-            if i == count_saved + predict_id_current_max - 1:
-                current_predict_id_index += 1
-                self.results_storage[predict_id] = (local_result, error)
-                count_saved += len(local_result)
-                local_result = []
+        offset = 0
+        for predict_id, count in self.batch_predict_ids:
+            self.results_storage[predict_id] = (predicted_data[offset:offset + count], error)
+            offset += count
 
     async def _predict(self):
         logger.debug('Run predict for batch')
-        predicted_data = self.batch_queue
+        predicted_data = []
         error = None
+        expected = len(self.batch_queue)
         try:
-            predicted_data = await self.ml.predict(
-                **{self.ml.x_column_name: predicted_data}
-            )
+            predicted_data = list(await self.ml.predict(**{self.ml.x_column_name: self.batch_queue}))
+            if len(predicted_data) != expected:
+                raise PredictError(f'Expected {expected} predictions for the batch, got {len(predicted_data)}.')
         except Exception as e:
             error = e
+            predicted_data = []
 
         self._save_predicted_data_from_batch(predicted_data, error)
         self.batch_queue.clear()
