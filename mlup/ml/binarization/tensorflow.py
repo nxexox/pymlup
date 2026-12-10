@@ -1,6 +1,7 @@
 import logging
 import os.path
 import tempfile
+from pathlib import Path
 
 import tensorflow
 
@@ -19,19 +20,14 @@ class TensorFlowBinarizer(BaseBinarizer):
         logger.info('Run deserialization tensorflow data.')
         with TimeProfiler('Time to deserialization tensorflow data:'):
             try:
-                _data = data.raw_data
-                if data.path:
-                    _data = data.path
-                elif not isinstance(data.raw_data, str):
-                    f = tempfile.NamedTemporaryFile(delete=True, suffix='.keras')
-                    if isinstance(data.raw_data, bytes):
-                        f.write(data.raw_data)
-                    else:
-                        f.write(data.raw_data.read())
-                    f.seek(0)
-                    data.path = f.name
-                    _data = f.name
-                model = tensorflow.keras.models.load_model(str(_data), compile=False)
+                if data.path or isinstance(data.raw_data, str):
+                    model = tensorflow.keras.models.load_model(str(data.path or data.raw_data), compile=False)
+                else:
+                    contents = data.raw_data if isinstance(data.raw_data, bytes) else data.raw_data.read()
+                    with tempfile.TemporaryDirectory() as directory:
+                        path = Path(directory) / 'model.keras'
+                        path.write_bytes(contents)
+                        model = tensorflow.keras.models.load_model(str(path), compile=False)
                 model.compile()
                 return model
             except Exception as e:
