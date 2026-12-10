@@ -127,13 +127,13 @@ class ConfigProvider:
 
     def load_from_json(self, file_path: Union[str, Path]):
         logger.info(f'Load config from {file_path}')
-        with open(file_path, 'r') as f:
+        with open(file_path, 'r', encoding='utf-8') as f:
             _conf = json.load(f)
             self.set_config_from_dict(_conf)
 
     def load_from_yaml(self, file_path: Union[str, Path]):
         logger.info(f'Load config from {file_path}')
-        with open(file_path, 'r') as f:
+        with open(file_path, 'r', encoding='utf-8') as f:
             _conf = yaml.safe_load(f)
             self.set_config_from_dict(_conf)
 
@@ -141,12 +141,12 @@ class ConfigProvider:
         logger.info(f'Save config to {file_path}')
         config_dict = self.get_config_dict()
         config_dict['version'] = CONFIGS_VERSION
-        with open(file_path, 'w') as f:
+        with open(file_path, 'w', encoding='utf-8') as f:
             json.dump(config_dict, f)
 
     def save_to_yaml(self, file_path: Union[str, Path]):
         logger.info(f'Save config to {file_path}')
         config_dict = self.get_config_dict()
-        with open(file_path, 'w') as f:
+        with open(file_path, 'w', encoding='utf-8') as f:
             f.write(f"version: '{CONFIGS_VERSION}'\n")
             yaml.dump(config_dict, f)

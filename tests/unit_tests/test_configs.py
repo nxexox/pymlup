@@ -1,3 +1,4 @@
+import builtins
 import json
 import logging
 from dataclasses import fields, dataclass, make_dataclass, field
@@ -104,6 +105,26 @@ def test_config_have_unique_keys():
     model_conf_fields = {f.name for f in fields(ModelConfig)}
     web_app_conf_fields = {f.name for f in fields(WebAppConfig)}
     assert model_conf_fields & web_app_conf_fields == set()
+
+
+@pytest.mark.parametrize('suffix', ['json', 'yaml'])
+def test_config_load_uses_utf8_on_legacy_locales(tmp_path, monkeypatch, suffix):
+    payload = {'ml': {'name': 'Modelo café'}, 'web': {}}
+    path = tmp_path / f'model.{suffix}'
+    content = json.dumps(payload, ensure_ascii=False) if suffix == 'json' else yaml.safe_dump(
+        payload, allow_unicode=True
+    )
+    path.write_text(content, encoding='utf-8')
+
+    def open_with_legacy_default(*args, **kwargs):
+        kwargs.setdefault('encoding', 'cp1252')
+        return builtins.open(*args, **kwargs)
+
+    monkeypatch.setattr('mlup.config.open', open_with_legacy_default, raising=False)
+    obj = ForExample()
+    provider = ConfigProvider(obj, configs_objects_map={"ml": obj._ML.conf, "web": obj._WEB.conf})
+    getattr(provider, f'load_from_{suffix}')(path)
+    assert obj.ml.conf.name == payload['ml']['name']
 
 
 @dataclass
