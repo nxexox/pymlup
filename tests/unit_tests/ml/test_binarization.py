@@ -1,5 +1,10 @@
 import logging
+import sys
+from importlib.util import find_spec, module_from_spec
 from io import BytesIO
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -9,6 +14,33 @@ from mlup.ml.binarization.pickle import PickleBinarizer
 from mlup.utils.interspection import get_class_by_path
 
 logger = logging.getLogger('mlup.test')
+
+
+@pytest.mark.parametrize('raw_data', [b'keras archive', BytesIO(b'keras archive')])
+def test_tensorflow_deserializes_in_memory_model(raw_data, monkeypatch):
+    model = Mock()
+    paths = []
+
+    def load_model(path, *, compile):
+        assert compile is False
+        path = Path(path)
+        assert path.suffix == '.keras'
+        assert path.read_bytes() == b'keras archive'
+        paths.append(path)
+        return model
+
+    tensorflow = SimpleNamespace(keras=SimpleNamespace(models=SimpleNamespace(load_model=load_model)))
+    monkeypatch.setitem(sys.modules, 'tensorflow', tensorflow)
+    spec = find_spec('mlup.ml.binarization.tensorflow')
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    data = LoadedFile(raw_data=raw_data)
+
+    assert module.TensorFlowBinarizer.deserialize(data) is model
+    assert data.path is None
+    model.compile.assert_called_once_with()
+    assert not paths[0].exists()
+
 try:
     from mlup.ml.binarization.joblib import JoblibBinarizer
 except (ModuleNotFoundError, AttributeError) as e:
